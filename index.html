@@ -1,4 +1,84 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://raw.githubusercontent.com"><script async src="https://www.googletagmanager.com/gtag/js?id=G-8K9SYB8360"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-8K9SYB8360');</script><base href="https://cdn.jsdelivr.net/gh/Ale7208/geometry-dash-wasm/">
+<div id="gd-icon-test" style="position:fixed; top:12px; left:12px; z-index:999999; background:#181a24; color:#fff; border:1px solid #b452f6; border-radius:6px; padding:10px; font-family:sans-serif; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,0.7);">
+  <div style="font-weight:bold; color:#b452f6; margin-bottom:8px;">Icon Unlock Test</div>
+  <button id="btn-inspect" style="background:#262a3a; color:#fff; border:1px solid #3f4560; padding:5px 8px; border-radius:4px; cursor:pointer; margin-right:4px;">1. Inspect Build</button>
+  <button id="btn-unlock" style="background:#b452f6; color:#fff; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-weight:bold;">2. Unlock Icons</button>
+  <div id="test-status" style="margin-top:8px; color:#9aa1bc; font-size:11px;">Waiting for game load...</div>
+</div>
+
+<script>
+(function() {
+  const statusEl = document.getElementById('test-status');
+
+  // 1. INSPECT WHAT THIS BUILD EXPOSES
+  document.getElementById('btn-inspect').addEventListener('click', () => {
+    console.clear();
+    console.log("=== GD WEBPORT BUILD INSPECTION ===");
+
+    // Check Module & Exported Functions
+    if (typeof Module !== 'undefined') {
+      const funcs = Object.keys(Module).filter(k => typeof Module[k] === 'function');
+      const iconFuncs = funcs.filter(k => /icon|unlock|color|shop|vault|save/i.test(k));
+      console.log("Total Module functions:", funcs.length);
+      console.log("Icon/Save-related functions:", iconFuncs);
+      console.log("Has HEAPU8 memory:", !!Module.HEAPU8);
+    } else {
+      console.warn("Module object is not defined globally.");
+    }
+
+    // Check Virtual Filesystem (Emscripten FS)
+    if (typeof FS !== 'undefined') {
+      try {
+        console.log("Root FS files:", FS.readdir('/'));
+      } catch (e) {
+        console.log("FS exists, could not read root:", e.message);
+      }
+    } else {
+      console.log("Global FS object not exposed.");
+    }
+
+    // Check localStorage keys
+    console.log("localStorage keys:", Object.keys(localStorage));
+    statusEl.textContent = "Logged build info to Console (F12).";
+  });
+
+  // 2. ATTEMPT LIVE ICON UNLOCK
+  document.getElementById('btn-unlock').addEventListener('click', () => {
+    let methodWorked = false;
+
+    // Method A: Hook exported C++ functions on Module (if symbols aren't stripped)
+    if (typeof Module !== 'undefined') {
+      const targets = Object.keys(Module).filter(k =>
+        typeof Module[k] === 'function' &&
+        /isiconunlocked|iscolorunlocked|unlockall/i.test(k)
+      );
+
+      targets.forEach(fn => {
+        console.log(`[IconTest] Overriding Module.${fn} -> () => 1`);
+        Module[fn] = function() { return 1; };
+        methodWorked = true;
+      });
+    }
+
+    // Method B: Check global window GameManager wrapper
+    if (window.GameManager && typeof window.GameManager.sharedState === 'function') {
+      const gm = window.GameManager.sharedState();
+      if (gm && typeof gm.unlockAllIcons === 'function') {
+        gm.unlockAllIcons();
+        methodWorked = true;
+      }
+    }
+
+    if (methodWorked) {
+      statusEl.style.color = "#3fb950";
+      statusEl.textContent = "Hooked! Open/re-enter Icon Kit.";
+    } else {
+      statusEl.style.color = "#f85149";
+      statusEl.textContent = "No unmangled symbols found. Click '1. Inspect Build' & check F12.";
+    }
+  });
+})();
+</script>
 <script>
 (function () {
   window.gdInLevel = false;
