@@ -6,78 +6,34 @@
   <div id="test-status" style="margin-top:8px; color:#9aa1bc; font-size:11px;">Waiting for game load...</div>
 </div>
 
+<div id="gd-icon-test" style="position:fixed; top:12px; left:12px; z-index:999999; background:#181a24; color:#fff; border:1px solid #b452f6; border-radius:6px; padding:10px; font-family:sans-serif; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,0.7);">
+  <div style="font-weight:bold; color:#b452f6; margin-bottom:8px;">GD Web Inspector</div>
+  <div id="test-status" style="color:#9aa1bc; font-size:11px;">Waiting for Module object...</div>
+</div>
+
 <script>
-(function() {
+window.addEventListener('load', () => {
   const statusEl = document.getElementById('test-status');
-
-  // 1. INSPECT WHAT THIS BUILD EXPOSES
-  document.getElementById('btn-inspect').addEventListener('click', () => {
-    console.clear();
-    console.log("=== GD WEBPORT BUILD INSPECTION ===");
-
-    // Check Module & Exported Functions
+  
+  // Poll every second until the Emscripten Module appears
+  const checkInterval = setInterval(() => {
     if (typeof Module !== 'undefined') {
-      const funcs = Object.keys(Module).filter(k => typeof Module[k] === 'function');
-      const iconFuncs = funcs.filter(k => /icon|unlock|color|shop|vault|save/i.test(k));
-      console.log("Total Module functions:", funcs.length);
-      console.log("Icon/Save-related functions:", iconFuncs);
-      console.log("Has HEAPU8 memory:", !!Module.HEAPU8);
-    } else {
-      console.warn("Module object is not defined globally.");
-    }
-
-    // Check Virtual Filesystem (Emscripten FS)
-    if (typeof FS !== 'undefined') {
-      try {
-        console.log("Root FS files:", FS.readdir('/'));
-      } catch (e) {
-        console.log("FS exists, could not read root:", e.message);
-      }
-    } else {
-      console.log("Global FS object not exposed.");
-    }
-
-    // Check localStorage keys
-    console.log("localStorage keys:", Object.keys(localStorage));
-    statusEl.textContent = "Logged build info to Console (F12).";
-  });
-
-  // 2. ATTEMPT LIVE ICON UNLOCK
-  document.getElementById('btn-unlock').addEventListener('click', () => {
-    let methodWorked = false;
-
-    // Method A: Hook exported C++ functions on Module (if symbols aren't stripped)
-    if (typeof Module !== 'undefined') {
-      const targets = Object.keys(Module).filter(k =>
-        typeof Module[k] === 'function' &&
-        /isiconunlocked|iscolorunlocked|unlockall/i.test(k)
-      );
-
-      targets.forEach(fn => {
-        console.log(`[IconTest] Overriding Module.${fn} -> () => 1`);
-        Module[fn] = function() { return 1; };
-        methodWorked = true;
-      });
-    }
-
-    // Method B: Check global window GameManager wrapper
-    if (window.GameManager && typeof window.GameManager.sharedState === 'function') {
-      const gm = window.GameManager.sharedState();
-      if (gm && typeof gm.unlockAllIcons === 'function') {
-        gm.unlockAllIcons();
-        methodWorked = true;
-      }
-    }
-
-    if (methodWorked) {
+      clearInterval(checkInterval);
       statusEl.style.color = "#3fb950";
-      statusEl.textContent = "Hooked! Open/re-enter Icon Kit.";
-    } else {
-      statusEl.style.color = "#f85149";
-      statusEl.textContent = "No unmangled symbols found. Click '1. Inspect Build' & check F12.";
+      statusEl.textContent = "Module loaded! Check F12 Console.";
+      
+      console.log("=== GD WEBPORT DETECTED ===", Module);
+      
+      // List all functions
+      const funcs = Object.keys(Module).filter(k => typeof Module[k] === 'function');
+      console.log("Total exported functions:", funcs.length);
+      
+      // Filter interesting keywords
+      const matches = funcs.filter(k => /icon|unlock|color|save|player|manager/i.test(k));
+      console.log("Matching functions:", matches);
     }
-  });
-})();
+  }, 1000);
+});
 </script>
 <script>
 (function () {
